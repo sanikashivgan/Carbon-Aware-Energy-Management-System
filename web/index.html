@@ -1,0 +1,373 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>Carbon-Aware EMS | Energy Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- LOGIN PAGE -->
+  <main id="loginPage" class="login-page">
+    <section class="login-card">
+      <div class="brand-logo">⚡</div>
+      <p class="eyebrow">SMART ENERGY MANAGEMENT</p>
+      <h1>Carbon-Aware EMS</h1>
+      <p class="muted">Monitor energy. Optimize loads. Reduce emissions.</p>
+
+      <form id="loginForm">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          name="username"
+          type="text"
+          placeholder="Enter username"
+          autocomplete="username"
+          required
+        >
+
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" class="primary-btn" id="loginButton">
+          Sign in
+        </button>
+
+        <p id="loginMessage" class="message" role="alert"></p>
+      </form>
+
+      <p class="login-note">
+        Authorized project access only.
+      </p>
+    </section>
+  </main>
+
+  <!-- APPLICATION -->
+  <div id="appPage" class="app-page" hidden>
+
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-logo small">⚡</span>
+        <div>
+          <strong>Carbon-Aware</strong>
+          <small>Energy Management</small>
+        </div>
+      </div>
+
+      <nav class="navigation" aria-label="Main navigation">
+        <a href="#overview" class="nav-link active">▦ Overview</a>
+        <a href="#measurements" class="nav-link">◉ Measurements</a>
+        <a href="#analytics" class="nav-link">▥ Analytics</a>
+        <a href="#controls" class="nav-link">⚙ Energy Controls</a>
+        <a href="#system" class="nav-link">⌁ System Status</a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <span class="status-dot"></span>
+        <span id="connectionLabel">Connecting...</span>
+        <button type="button" id="logoutButton" class="logout-btn">
+          Sign out
+        </button>
+      </div>
+    </aside>
+
+    <main class="dashboard-main">
+
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">ENERGY INTELLIGENCE PLATFORM</p>
+          <h1>Energy Dashboard</h1>
+          <p class="muted">Monitor and manage your electrical loads.</p>
+        </div>
+
+        <div class="topbar-right">
+          <span class="connection-badge" id="connectionBadge">
+            <span class="status-dot"></span>
+            <span id="connectionStatus">Connecting</span>
+          </span>
+          <span class="time-label" id="lastUpdated">Waiting for data</span>
+        </div>
+      </header>
+
+      <!-- Data source must always reflect the actual source -->
+      <div class="source-banner" id="sourceBanner">
+        Data source: awaiting backend status.
+      </div>
+
+      <!-- OVERVIEW -->
+      <section id="overview" class="dashboard-section">
+        <div class="section-heading">
+          <div>
+            <h2>System Overview</h2>
+            <p class="muted">Live electrical and environmental data</p>
+          </div>
+          <button type="button" id="refreshButton" class="secondary-btn">
+            ↻ Refresh
+          </button>
+        </div>
+
+        <div class="metric-grid">
+          <article class="metric-card">
+            <div class="metric-top">
+              <span>Voltage</span><span class="metric-icon">ϟ</span>
+            </div>
+            <div class="metric-value" id="voltageValue">-- <small>V</small></div>
+            <p class="metric-caption">Electrical supply</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span>Total Current</span><span class="metric-icon">↯</span>
+            </div>
+            <div class="metric-value" id="currentValue">-- <small>A</small></div>
+            <p class="metric-caption">Combined valid channels</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span>Total Power</span><span class="metric-icon">⚡</span>
+            </div>
+            <div class="metric-value" id="powerValue">-- <small>W</small></div>
+            <p class="metric-caption">Instantaneous electrical power</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span>Energy Consumed</span><span class="metric-icon">▤</span>
+            </div>
+            <div class="metric-value" id="energyValue">-- <small>kWh</small></div>
+            <p class="metric-caption">Accumulated energy</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span>Carbon Emissions</span><span class="metric-icon">♧</span>
+            </div>
+            <div class="metric-value" id="carbonValue">-- <small>g CO₂</small></div>
+            <p class="metric-caption">Based on configured grid factor</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-top">
+              <span>Electricity Cost</span><span class="metric-icon">₹</span>
+            </div>
+            <div class="metric-value" id="costValue">--</div>
+            <p class="metric-caption">Estimated energy cost</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- MEASUREMENTS -->
+      <section id="measurements" class="dashboard-section">
+        <div class="section-heading">
+          <div>
+            <h2>Load Measurements</h2>
+            <p class="muted">Each channel is shown independently.</p>
+          </div>
+        </div>
+
+        <div class="load-grid">
+          <article class="panel load-card">
+            <div class="panel-heading">
+              <div>
+                <h3>Load 1 — INA226</h3>
+                <p class="muted">Primary electrical channel</p>
+              </div>
+              <span class="status-pill" id="load1Status">Unknown</span>
+            </div>
+            <div class="load-reading">
+              <div><span>Voltage</span><strong id="load1Voltage">-- V</strong></div>
+              <div><span>Current</span><strong id="load1Current">-- A</strong></div>
+              <div><span>Power</span><strong id="load1Power">-- W</strong></div>
+            </div>
+            <p class="muted small-text" id="load1Source">Awaiting readings</p>
+          </article>
+
+          <article class="panel load-card">
+            <div class="panel-heading">
+              <div>
+                <h3>Load 2 — INA226</h3>
+                <p class="muted">Secondary electrical channel</p>
+              </div>
+              <span class="status-pill" id="load2Status">Unknown</span>
+            </div>
+            <div class="load-reading">
+              <div><span>Voltage</span><strong id="load2Voltage">-- V</strong></div>
+              <div><span>Current</span><strong id="load2Current">-- A</strong></div>
+              <div><span>Power</span><strong id="load2Power">-- W</strong></div>
+            </div>
+            <p class="muted small-text" id="load2Source">Awaiting readings</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ENVIRONMENT -->
+      <section class="dashboard-section">
+        <div class="section-heading">
+          <div>
+            <h2>Environment</h2>
+            <p class="muted">DHT22 temperature and humidity</p>
+          </div>
+        </div>
+
+        <div class="environment-grid">
+          <article class="panel environment-card">
+            <span>Temperature</span>
+            <strong id="temperatureValue">-- °C</strong>
+          </article>
+          <article class="panel environment-card">
+            <span>Humidity</span>
+            <strong id="humidityValue">-- %</strong>
+          </article>
+        </div>
+      </section>
+
+      <!-- ANALYTICS -->
+      <section id="analytics" class="dashboard-section">
+        <div class="section-heading">
+          <div>
+            <h2>Energy Analytics</h2>
+            <p class="muted">Trends from the selected data source</p>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <article class="panel chart-panel">
+            <h3>Power Consumption</h3>
+            <div class="chart-container">
+              <canvas id="powerChart" aria-label="Power consumption chart"></canvas>
+            </div>
+          </article>
+
+          <article class="panel chart-panel">
+            <h3>Energy and Carbon</h3>
+            <div class="chart-container">
+              <canvas id="carbonChart" aria-label="Energy and carbon chart"></canvas>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ENERGY CONTROLS -->
+      <section id="controls" class="dashboard-section">
+        <div class="section-heading">
+          <div>
+            <h2>Energy Management</h2>
+            <p class="muted">Select a control policy for the loads.</p>
+          </div>
+        </div>
+
+        <article class="panel controls-panel">
+          <div class="control-row">
+            <div>
+              <h3>Operating Mode</h3>
+              <p class="muted">The backend must confirm each command.</p>
+            </div>
+            <select id="modeSelect" aria-label="Operating mode">
+              <option value="NORMAL">Normal</option>
+              <option value="SAVING">Energy Saving</option>
+              <option value="CARBON">Carbon Aware</option>
+              <option value="AUTO">AUTO</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div>
+              <h3>Grid Emission Factor</h3>
+              <p class="muted">Configured factor, in grams CO₂ per kWh</p>
+            </div>
+            <input id="gridFactor" type="number" min="0" step="1" value="700">
+          </div>
+
+          <div class="control-row">
+            <div>
+              <h3>Electricity Tariff</h3>
+              <p class="muted">Cost per kWh in ₹</p>
+            </div>
+            <input id="tariff" type="number" min="0" step="0.01" value="8">
+          </div>
+
+          <div class="control-row">
+            <div>
+              <h3>Carbon Threshold</h3>
+              <p class="muted">Threshold for the carbon-aware policy</p>
+            </div>
+            <input id="carbonThreshold" type="number" min="0" step="1" value="500">
+          </div>
+
+          <div class="control-actions">
+            <button type="button" id="applyControlsButton" class="primary-btn">
+              Apply Settings
+            </button>
+            <p id="controlMessage" class="message" role="status"></p>
+          </div>
+
+          <p class="warning-note">
+            Relay commands affect physical loads when hardware control is enabled.
+            Verify wiring and test with a safe load before enabling them.
+          </p>
+        </article>
+      </section>
+
+      <!-- SYSTEM STATUS -->
+      <section id="system" class="dashboard-section">
+        <div class="section-heading">
+          <div>
+            <h2>System Status</h2>
+            <p class="muted">Connection and peripheral availability</p>
+          </div>
+        </div>
+
+        <article class="panel system-panel">
+          <div class="system-row">
+            <span>Backend connection</span><strong id="backendStatus">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>ESP32 Wi-Fi</span><strong id="wifiStatus">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>INA226 — Load 1</span><strong id="ina1Status">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>INA226 — Load 2</span><strong id="ina2Status">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>OLED display</span><strong id="oledStatus">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>DHT22</span><strong id="dhtStatus">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>Relay commands</span><strong id="relayStatus">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>Operating mode</span><strong id="activeMode">Unknown</strong>
+          </div>
+          <div class="system-row">
+            <span>Last error</span><strong id="errorStatus">None reported</strong>
+          </div>
+        </article>
+      </section>
+
+      <footer class="dashboard-footer">
+        <p>Carbon-Aware EMS · SEM 5 Project</p>
+        <p>Use verified measurements and document simulation assumptions.</p>
+      </footer>
+
+    </main>
+  </div>
+
+</body>
+</html>
