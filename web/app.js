@@ -1,12 +1,6 @@
 
 "use strict";
 
-/* ============================================================
-   CARBON-AWARE EMS DASHBOARD
-   Frontend API integration
-   Modes: NORMAL, SAVING, CARBON, AUTO
-   ============================================================ */
-
 const CONFIG = {
     API_BASE: "",
     REFRESH_MS: 2000,
@@ -24,50 +18,44 @@ const state = {
     timeLabels: [],
     powerChart: null,
     carbonChart: null,
+    refreshTimer: null,
     refreshing: false
 };
 
-const $ = (id) => document.getElementById(id);
-
-const apiUrl = (path) => CONFIG.API_BASE + path;
+const $ = id => document.getElementById(id);
+const apiUrl = path => CONFIG.API_BASE + path;
 
 function setText(id, value) {
-    const element = $(id);
-    if (element) element.textContent = value;
+    const el = $(id);
+    if (el) el.textContent = value;
 }
 
-function show(element, visible) {
-    if (element) {
-        element.style.display = visible ? "" : "none";
-    }
+function show(el, visible) {
+    if (el) el.style.display = visible ? "" : "none";
 }
 
 function formatNumber(value, digits = 2) {
-    const number = Number(value);
-    return Number.isFinite(number) ? number.toFixed(digits) : "--";
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(digits) : "--";
 }
 
 function formatINR(value) {
     return "₹" + formatNumber(value, 2);
 }
 
+function toBoolean(value) {
+    return value === true || value === 1 || value === "true";
+}
+
 function getHeaders(json = false) {
     const headers = {};
-
-    if (json) {
-        headers["Content-Type"] = "application/json";
-    }
-
-    if (state.token) {
-        headers.Authorization = `Bearer ${state.token}`;
-    }
-
+    if (json) headers["Content-Type"] = "application/json";
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
     return headers;
 }
 
 async function apiRequest(path, options = {}) {
     const controller = new AbortController();
-
     const timeout = setTimeout(
         () => controller.abort(),
         CONFIG.REQUEST_TIMEOUT_MS
@@ -86,28 +74,21 @@ async function apiRequest(path, options = {}) {
         const result = await response.json().catch(() => ({}));
 
         if (response.status === 401) {
-            if (state.authenticated) {
-                logout(false);
-            }
+            if (state.authenticated) logout(false);
             throw new Error("Session expired. Please log in again.");
         }
 
         if (!response.ok) {
-            throw new Error(
-                result.error || `Server error: ${response.status}`
-            );
+            throw new Error(result.error || `Server error: ${response.status}`);
         }
 
         return result;
-
     } finally {
         clearTimeout(timeout);
     }
 }
 
-/* ============================================================
-   LOGIN
-   ============================================================ */
+/* LOGIN */
 
 async function login(event) {
     if (event) event.preventDefault();
@@ -123,97 +104,74 @@ async function login(event) {
     try {
         setText("loginError", "Connecting...");
 
-        const response = await apiRequest("/api/login", {
+        const result = await apiRequest("/api/login", {
             method: "POST",
             body: JSON.stringify({ username, password })
         });
 
-        if (!response.token) {
-            throw new Error("Server did not return a login token.");
-        }
+        if (!result.token) throw new Error("Login token missing.");
 
-        state.token = response.token;
+        state.token = result.token;
         state.authenticated = true;
 
-        const passwordField = $("password");
-        if (passwordField) passwordField.value = "";
+        if ($("password")) $("password").value = "";
 
         show($("loginPage"), false);
         show($("dashboardPage"), true);
-
         setText("loginError", "");
 
         initializeDashboard();
         await refreshDashboard();
-
     } catch (error) {
         setText("loginError", error.message);
     }
 }
 
-/* ============================================================
-   LOGOUT
-   ============================================================ */
+/* LOGOUT */
 
 async function logout(callServer = true) {
     if (callServer && state.token) {
         try {
-            await apiRequest("/api/logout", {
-                method: "POST"
-            });
+            await apiRequest("/api/logout", { method: "POST" });
         } catch (error) {
             console.warn("Logout request failed:", error.message);
         }
     }
 
+    if (state.refreshTimer) clearInterval(state.refreshTimer);
+
     state.token = null;
     state.authenticated = false;
+    state.refreshing = false;
+
+    state.powerHistory = [];
+    state.carbonHistory = [];
+    state.timeLabels = [];
+
+    [state.powerChart, state.carbonChart].forEach(chart => {
+        if (chart) {
+            chart.data.labels = [];
+            chart.data.datasets[0].data = [];
+            chart.update();
+        }
+    });
 
     show($("dashboardPage"), false);
     show($("loginPage"), true);
-
     setText("loginError", "");
 }
 
-/* ============================================================
-   DASHBOARD INITIALIZATION
-   ============================================================ */
-
-function initializeDashboard() {
-    initializeCharts();
-    initializeNavigation();
-    initializeControls();
-
-    if (state.refreshTimer) {
-        clearInterval(state.refreshTimer);
-    }
-
-    state.refreshTimer = setInterval(
-        refreshDashboard,
-        CONFIG.REFRESH_MS
-    );
-}
-
-/* ============================================================
-   CHARTS
-   ============================================================ */
+/* CHARTS */
 
 function initializeCharts() {
-    if (typeof Chart === "undefined") {
-        console.warn("Chart.js not available.");
-        return;
-    }
+    if (typeof Chart === "undefined") return;
 
-    const commonOptions = {
+    const options = {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
         plugins: {
-            legend: {
-                labels: {
-                    color: "#93a4bc"
-                }
-            }
+            legend: { labels: { color: "#93a4bc" } }
         },
         scales: {
             x: {
@@ -221,9 +179,9 @@ function initializeCharts() {
                 grid: { color: "rgba(147,164,188,0.10)" }
             },
             y: {
+                beginAtZero: true,
                 ticks: { color: "#93a4bc" },
-                grid: { color: "rgba(147,164,188,0.10)" },
-                beginAtZero: true
+                grid: { color: "rgba(147,164,188,0.10)" }
             }
         }
     };
@@ -233,7 +191,6 @@ function initializeCharts() {
 
     if (powerCanvas) {
         if (state.powerChart) state.powerChart.destroy();
-
         state.powerChart = new Chart(powerCanvas, {
             type: "line",
             data: {
@@ -247,13 +204,12 @@ function initializeCharts() {
                     tension: 0.35
                 }]
             },
-            options: structuredClone(commonOptions)
+            options: structuredClone(options)
         });
     }
 
     if (carbonCanvas) {
         if (state.carbonChart) state.carbonChart.destroy();
-
         state.carbonChart = new Chart(carbonCanvas, {
             type: "line",
             data: {
@@ -267,17 +223,15 @@ function initializeCharts() {
                     tension: 0.35
                 }]
             },
-            options: structuredClone(commonOptions)
+            options: structuredClone(options)
         });
     }
 }
 
 function updateCharts(data) {
-    const now = new Date().toLocaleTimeString();
-
-    state.timeLabels.push(now);
-    state.powerHistory.push(Number(data.power_W) || 0);
-    state.carbonHistory.push(Number(data.carbon_g) || 0);
+    state.timeLabels.push(new Date().toLocaleTimeString());
+    state.powerHistory.push(Number(data.power) || 0);
+    state.carbonHistory.push(Number(data.carbon) || 0);
 
     while (state.timeLabels.length > CONFIG.CHART_POINTS) {
         state.timeLabels.shift();
@@ -298,9 +252,7 @@ function updateCharts(data) {
     }
 }
 
-/* ============================================================
-   TELEMETRY NORMALIZATION
-   ============================================================ */
+/* TELEMETRY */
 
 function normalizeTelemetry(raw) {
     const fan = raw.ina1 || {};
@@ -310,8 +262,8 @@ function normalizeTelemetry(raw) {
         source: raw.source || "unknown",
         mode: raw.mode || "NORMAL",
 
-        fanOn: Boolean(raw.fan_on ?? fan.on),
-        motorOn: Boolean(raw.motor_on ?? motor.on),
+        fanOn: toBoolean(raw.fan_on ?? fan.on),
+        motorOn: toBoolean(raw.motor_on ?? motor.on),
 
         fanVoltage: Number(fan.voltage_V ?? raw.fan_voltage ?? 0),
         fanCurrent: Number(fan.current_mA ?? raw.fan_current ?? 0),
@@ -328,126 +280,85 @@ function normalizeTelemetry(raw) {
         carbon: Number(raw.carbon_g ?? 0),
         cost: Number(raw.cost_inr ?? 0),
 
-        temperature: raw.temperature_C,
-        humidity: raw.humidity_percent,
+        temperature: raw.temperature_c ?? null,
+        humidity: raw.humidity_percent ?? null,
 
         gridFactor: Number(raw.gridFactor_g_per_kWh ?? 700),
         tariff: Number(raw.tariff_per_kWh ?? 8),
+        carbonThreshold: Number(raw.carbonThreshold ?? 500),
 
-        esp32Connected: Boolean(raw.esp32_connected),
-        hardwareConfirmed: Boolean(raw.hardware_confirmed),
-        error: raw.last_error || null
+        esp32Connected: toBoolean(raw.esp32_connected),
+        hardwareConfirmed: toBoolean(raw.hardware_confirmed),
+        error: raw.error || null
     };
 }
 
-/* ============================================================
-   DASHBOARD UPDATE
-   ============================================================ */
+/* DASHBOARD */
 
 function updateDashboard(data) {
-    setText("voltageValue", formatNumber(data.voltage, 2) + " V");
+    setText("voltageValue", formatNumber(data.voltage) + " V");
     setText("currentValue", formatNumber(data.current, 3) + " A");
-    setText("powerValue", formatNumber(data.power, 2) + " W");
+    setText("powerValue", formatNumber(data.power) + " W");
     setText("energyValue", formatNumber(data.energy, 6) + " kWh");
     setText("carbonValue", formatNumber(data.carbon, 3) + " g");
     setText("costValue", formatINR(data.cost));
 
-    setText("fanVoltage", formatNumber(data.fanVoltage, 2) + " V");
-    setText("fanCurrent", formatNumber(data.fanCurrent, 2) + " mA");
-    setText("fanPower", formatNumber(data.fanPower, 2) + " W");
+    setText("fanVoltage", formatNumber(data.fanVoltage) + " V");
+    setText("fanCurrent", formatNumber(data.fanCurrent) + " mA");
+    setText("fanPower", formatNumber(data.fanPower) + " W");
 
-    setText("motorVoltage", formatNumber(data.motorVoltage, 2) + " V");
-    setText("motorCurrent", formatNumber(data.motorCurrent, 2) + " mA");
-    setText("motorPower", formatNumber(data.motorPower, 2) + " W");
+    setText("motorVoltage", formatNumber(data.motorVoltage) + " V");
+    setText("motorCurrent", formatNumber(data.motorCurrent) + " mA");
+    setText("motorPower", formatNumber(data.motorPower) + " W");
 
     setText(
         "temperatureValue",
-        data.temperature === null || data.temperature === undefined
-            ? "-- °C"
-            : formatNumber(data.temperature, 1) + " °C"
+        data.temperature === null ? "-- °C" :
+            formatNumber(data.temperature, 1) + " °C"
     );
 
     setText(
         "humidityValue",
-        data.humidity === null || data.humidity === undefined
-            ? "-- %"
-            : formatNumber(data.humidity, 1) + " %"
+        data.humidity === null ? "-- %" :
+            formatNumber(data.humidity, 1) + " %"
     );
 
     setText("activeMode", data.mode);
-    setText("relayStatus", `Fan: ${data.fanOn ? "ON" : "OFF"} | Motor: ${data.motorOn ? "ON" : "OFF"}`);
-
     setText(
-        "wifiStatus",
-        data.esp32Connected ? "CONNECTED" : "NOT CONFIRMED"
+        "relayStatus",
+        `Fan: ${data.fanOn ? "ON" : "OFF"} | Motor: ${data.motorOn ? "ON" : "OFF"}`
     );
 
-    setText(
-        "relaySystemStatus",
-        data.hardwareConfirmed ? "CONFIRMED" : "NOT VERIFIED"
-    );
-
-    setText(
-        "backendStatus",
-        "CONNECTED"
-    );
-
-    setText(
-        "sourceStatus",
-        data.source.toUpperCase()
-    );
+    setText("wifiStatus", data.esp32Connected ? "CONNECTED" : "NOT CONFIRMED");
+    setText("relaySystemStatus", data.hardwareConfirmed ? "CONFIRMED" : "NOT VERIFIED");
+    setText("backendStatus", "CONNECTED");
+    setText("sourceStatus", data.source.toUpperCase());
 
     setText(
         "ina1Status",
         data.source === "simulation" ? "SIMULATED" : "NOT VERIFIED"
     );
-
     setText(
         "ina2Status",
         data.source === "simulation" ? "SIMULATED" : "NOT VERIFIED"
     );
 
-    setText(
-        "dhtStatus",
-        data.temperature !== null && data.humidity !== null
-            ? "DATA RECEIVED"
-            : "NOT VERIFIED"
-    );
+    const dhtAvailable =
+        Number.isFinite(Number(data.temperature)) &&
+        Number.isFinite(Number(data.humidity));
 
-    setText(
-        "oledStatus",
-        "NOT REPORTED"
-    );
+    setText("dhtStatus", dhtAvailable ? "DATA RECEIVED" : "NOT VERIFIED");
+    setText("oledStatus", "NOT REPORTED");
+    setText("errorMessage", data.error || "No reported backend error");
 
-    setText(
-        "errorMessage",
-        data.error || "No reported backend error"
-    );
-
-    const modeSelect = $("modeSelect");
-    if (modeSelect && ["NORMAL", "SAVING", "CARBON", "AUTO"].includes(data.mode)) {
-        modeSelect.value = data.mode;
-    }
-
-    const gridInput = $("gridFactor");
-    if (gridInput) gridInput.value = data.gridFactor;
-
-    const tariffInput = $("tariff");
-    if (tariffInput) tariffInput.value = data.tariff;
-
-    const thresholdInput = $("carbonThreshold");
-    if (thresholdInput) thresholdInput.value = 500;
+    if ($("modeSelect")) $("modeSelect").value = data.mode;
+    if ($("gridFactor")) $("gridFactor").value = data.gridFactor;
+    if ($("tariff")) $("tariff").value = data.tariff;
+    if ($("carbonThreshold")) $("carbonThreshold").value = data.carbonThreshold;
 
     updateSourceBanner(data.source);
-    updateCharts({
-        power_W: data.power,
-        carbon_g: data.carbon
-    });
+    updateCharts({ power: data.power, carbon: data.carbon });
 }
-
-/* ============================================================
-   SOURCE BANNER
-   ============================================================ */
 
 function updateSourceBanner(source) {
     const banner = $("sourceBanner");
@@ -464,9 +375,7 @@ function updateSourceBanner(source) {
     banner.dataset.source = source;
 }
 
-/* ============================================================
-   DASHBOARD REFRESH
-   ============================================================ */
+/* REFRESH */
 
 async function refreshDashboard() {
     if (!state.authenticated || state.refreshing) return;
@@ -481,7 +390,6 @@ async function refreshDashboard() {
         state.mode = data.mode;
 
         updateDashboard(data);
-
     } catch (error) {
         setText("backendStatus", "DISCONNECTED");
         setText("errorMessage", error.message);
@@ -490,29 +398,10 @@ async function refreshDashboard() {
     }
 }
 
-/* ============================================================
-   CONTROL SETTINGS
-   ============================================================ */
-
-function initializeControls() {
-    const applyButton = $("applySettings");
-
-    if (applyButton) {
-        applyButton.addEventListener("click", applyControls);
-    }
-
-    const modeSelect = $("modeSelect");
-
-    if (modeSelect) {
-        modeSelect.addEventListener("change", () => {
-            state.mode = modeSelect.value;
-        });
-    }
-}
+/* SETTINGS */
 
 async function applyControls() {
     const mode = $("modeSelect")?.value || "NORMAL";
-
     const gridFactor = Number($("gridFactor")?.value ?? 700);
     const tariff = Number($("tariff")?.value ?? 8);
     const threshold = Number($("carbonThreshold")?.value ?? 500);
@@ -523,22 +412,18 @@ async function applyControls() {
     }
 
     if (
-        !Number.isFinite(gridFactor) ||
-        !Number.isFinite(tariff) ||
-        !Number.isFinite(threshold) ||
-        gridFactor < 0 ||
-        tariff < 0 ||
-        threshold < 0
+        ![gridFactor, tariff, threshold].every(Number.isFinite) ||
+        gridFactor < 0 || tariff < 0 || threshold < 0
     ) {
         alert("Enter valid non-negative settings.");
         return;
     }
 
     try {
-        const response = await apiRequest("/api/control", {
+        const result = await apiRequest("/api/control", {
             method: "POST",
             body: JSON.stringify({
-                mode: mode,
+                mode,
                 gridFactor_g_per_kWh: gridFactor,
                 tariff_per_kWh: tariff,
                 carbonThreshold: threshold
@@ -546,59 +431,57 @@ async function applyControls() {
         });
 
         state.mode = mode;
-
-        alert(
-            response.message ||
-            "EMS settings updated. Physical relay operation is not confirmed."
-        );
-
+        alert(result.message || "Settings updated.");
         await refreshDashboard();
-
     } catch (error) {
         alert("Unable to apply settings: " + error.message);
     }
 }
 
-/* ============================================================
-   NAVIGATION
-   ============================================================ */
+/* NAVIGATION */
 
 function initializeNavigation() {
-    const links = document.querySelectorAll("[data-section]");
-    const sections = document.querySelectorAll(".dashboard-section");
-
-    links.forEach(link => {
+    document.querySelectorAll("[data-section]").forEach(link => {
         link.addEventListener("click", () => {
             const target = link.dataset.section;
 
-            links.forEach(item => item.classList.remove("active"));
-            link.classList.add("active");
+            document.querySelectorAll("[data-section]").forEach(item => {
+                item.classList.toggle("active", item === link);
+            });
 
-            sections.forEach(section => {
-                section.classList.toggle(
-                    "active",
-                    section.id === target
-                );
+            document.querySelectorAll(".dashboard-section").forEach(section => {
+                section.classList.toggle("active", section.id === target);
             });
         });
     });
 }
 
-/* ============================================================
-   EVENT LISTENERS
-   ============================================================ */
+/* INITIALIZATION */
 
-document.addEventListener("DOMContentLoaded", () => {
-    const loginForm = $("loginForm");
+function initializeDashboard() {
+    initializeCharts();
+    initializeNavigation();
 
-    if (loginForm) {
-        loginForm.addEventListener("submit", login);
+    const applyButton = $("applySettings");
+    if (applyButton) {
+        applyButton.addEventListener("click", applyControls);
     }
 
-    const logoutButton = $("logoutButton");
+    if (state.refreshTimer) clearInterval(state.refreshTimer);
 
-    if (logoutButton) {
-        logoutButton.addEventListener("click", () => logout(true));
+    state.refreshTimer = setInterval(
+        refreshDashboard,
+        CONFIG.REFRESH_MS
+    );
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    if ($("loginForm")) {
+        $("loginForm").addEventListener("submit", login);
+    }
+
+    if ($("logoutButton")) {
+        $("logoutButton").addEventListener("click", () => logout(true));
     }
 
     show($("loginPage"), true);

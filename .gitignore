@@ -6,36 +6,36 @@ __pycache__/
 .venv/
 venv/
 env/
+.pytest_cache/
 
-# Environment variables and secrets
+# Secrets and environment
 .env
 .env.*
 !.env.example
-secrets/
-*.pem
-*.key
+secrets.json
+config.local.py
 
-# Logs and temporary files
-*.log
-*.tmp
-*.bak
-
-# MATLAB / Simulink generated files
-slprj/
+# MATLAB generated files
 *.asv
-*.autosave
 *.slxc
+slprj/
+codegen/
 *.mexw64
 *.mexa64
+*.mexmaci64
 
-# VS Code
+# Logs
+*.log
+logs/
+
+# Editor / operating system
 .vscode/
-
-# Operating system
+.idea/
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Local test and generated data
-data/generated/
-uploads/
+# Temporary files
+*.tmp
+*.bak
+*.swp

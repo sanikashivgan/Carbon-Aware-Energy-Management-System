@@ -1,218 +1,205 @@
 
-%% ============================================================
-% CARBON-AWARE ENERGY MANAGEMENT SYSTEM
-% MATLAB / SIMULINK TELEMETRY RUNNER
-% SEM 5 PROJECT
-%
-% MATLAB -> Cloudflare Tunnel -> Flask Bridge
-%
-% Electrical values are simulated reference data.
-% They are NOT live INA226/INA219 measurements.
-% ============================================================
+%% Carbon-Aware EMS Simulation Runner
+% Uses an existing Simulink model and sends telemetry to Flask.
+% Does not rebuild or overwrite the existing model.
 
+clearvars -except ans;
 clc;
-clearvars;
 
-%% 1. CONFIGURATION
+%% Configuration
 
-baseUrl = 'https://YOUR-CURRENT-CLOUDFLARE-URL';
+bridgeURL = getenv("EMS_BRIDGE_URL");
 
-settingsUrl  = [baseUrl '/api/simsettings'];
-telemetryUrl = [baseUrl '/api/simdata'];
-healthUrl    = [baseUrl '/api/health'];
-
-modelName = 'ems_carbon_aware';
-stopTime = '10';  % Start with a short demonstration.
-
-%% 2. SIMULATION KEY
-
-simKey = input('Enter your EMS simulation key: ', 's');
-
-if isempty(strtrim(simKey))
-    error('Simulation key cannot be empty.');
+if isempty(bridgeURL)
+    bridgeURL = "http://127.0.0.1:5000";
 end
 
-opts = weboptions( ...
-    'Timeout', 20, ...
-    'HeaderFields', {'X-EMS-SIM-KEY', simKey});
+simKey = getenv("EMS_SIM_KEY");
 
-%% 3. CHECK CONNECTION
+if isempty(simKey)
+    error("Set EMS_SIM_KEY before running the simulation.");
+end
 
-fprintf('\nChecking Flask bridge...\n');
+modelName = "ems_carbon_aware";
+stopTime = "10";
+
+%% Check backend
+
+healthURL = bridgeURL + "/api/health";
 
 try
-    health = webread(healthUrl, weboptions('Timeout', 20));
-    disp(health);
+    webread(healthURL);
 catch ME
-    error('Bridge connection failed: %s', ME.message);
+    error("Cannot reach Flask backend: %s", ME.message);
 end
 
-%% 4. CHECK SIMULATION AUTHENTICATION
+%% Get simulation settings
 
-fprintf('\nChecking simulation key...\n');
+settingsURL = bridgeURL + "/api/simsettings";
+
+options = weboptions( ...
+    "HeaderFields", {"X-EMS-SIM-KEY", simKey}, ...
+    "Timeout", 10);
+
+settings = webread(settingsURL, options);
+
+mode = upper(string(settings.mode));
+
+gridFactor = settings.gridFactor_g_per_kWh;
+tariff = settings.tariff_per_kWh;
+threshold = settings.carbonThreshold;
+
+%% Check model
+
+if ~bdIsLoaded(modelName)
+    if isfile(modelName + ".slx")
+        load_system(modelName);
+    else
+        error("Model %s.slx was not found. Restore your tested model first.", modelName);
+    end
+end
+
+%% Run simulation
+
+simOut = sim(modelName, "StopTime", stopTime);
 
 try
-    settings = webread(settingsUrl, opts);
-    disp(settings);
-catch ME
-    error('Simulation authentication failed: %s', ME.message);
-end
-
-%% 5. BUILD OR LOAD MODEL
-
-modelFile = fullfile( ...
-    fileparts(mfilename('fullpath')), ...
-    [modelName '.slx']);
-
-if ~isfile(modelFile)
-    fprintf('\nBuilding Simulink model...\n');
-    build_ems_model();
-end
-
-load_system(modelFile);
-
-%% 6. RUN SIMULATION
-
-fprintf('\nRunning Simulink model...\n');
-
-simOut = sim(modelName, 'StopTime', stopTime);
-
-%% 7. READ MODEL OUTPUT
-
-try
-    emsData = simOut.get('emsOut');
+    output = simOut.get("emsOut");
 catch
-    error('emsOut missing. Check the To Workspace block.');
+    error("The model must export a timeseries named emsOut.");
 end
 
-signalData = emsData.Data;
-time = emsData.Time(:);
-
-% Expected output: N samples x 12 signals.
-if size(signalData, 1) ~= numel(time) || ...
-        size(signalData, 2) ~= 12
-
-    error('Unexpected output dimensions. Data=%s, Time=%s', ...
-        mat2str(size(signalData)), mat2str(size(time)));
+if ~isa(output, "timeseries")
+    error("emsOut must be a MATLAB timeseries.");
 end
 
-fprintf('Simulation completed: %d samples.\n', numel(time));
+values = output.Data;
+time = output.Time(:);
 
-%% 8. DEMONSTRATION PARAMETERS
+if ndims(values) > 2
+    error("emsOut must contain a two-dimensional data matrix.");
+end
 
-gridFactor = 700;       % gCO2/kWh (illustrative)
-tariff = 8;             % INR/kWh (illustrative)
-carbonThreshold = 500;  % Illustrative threshold
+if size(values, 2) < 8
+    error("emsOut needs at least 8 columns.");
+end
 
-%% 9. SEND TELEMETRY
+if size(values, 1) ~= numel(time)
+    error("The timeseries data and time dimensions do not match.");
+end
 
-fprintf('\nSending telemetry to dashboard...\n');
+%% Apply operating mode
+
+switch mode
+    case "NORMAL"
+        fanOn = true;
+        motorOn = true;
+
+    case "SAVING"
+        fanOn = true;
+        motorOn = false;
+
+    case "CARBON"
+        fanOn = true;
+        motorOn = false;
+
+    case "AUTO"
+        fanOn = false;
+        motorOn = false;
+
+    otherwise
+        error("Invalid operating mode: %s", mode);
+end
+
+%% Read simulated measurements
+
+fanVoltage = values(:, 1);
+fanCurrentA = values(:, 2);
+fanPower = values(:, 3);
+
+motorVoltage = values(:, 4);
+motorCurrentA = values(:, 5);
+motorPower = values(:, 6);
+
+temperature = values(:, 7);
+humidity = values(:, 8);
+
+% Apply load state to measured/simulated power.
+fanPower(~fanOn) = 0;
+motorPower(~motorOn) = 0;
+
+fanCurrentA(~fanOn) = 0;
+motorCurrentA(~motorOn) = 0;
+
+totalPower = fanPower + motorPower;
+
+%% Calculate energy, carbon and cost
+
+% Convert watts to kWh using seconds.
+energyKWh = cumtrapz(time, totalPower) / 3600000;
+
+carbonG = energyKWh .* gridFactor;
+costINR = energyKWh .* tariff;
+
+%% Send telemetry
+
+dataURL = bridgeURL + "/api/simdata";
+
+sendOptions = weboptions( ...
+    "MediaType", "application/json", ...
+    "HeaderFields", {"X-EMS-SIM-KEY", simKey}, ...
+    "Timeout", 10);
+
+fprintf("\nStarting EMS telemetry transmission...\n");
 
 for k = 1:numel(time)
 
-    % Read latest dashboard settings.
-    try
-        settings = webread(settingsUrl, opts);
-        mode = upper(string(settings.mode));
-    catch ME
-        error('Could not read dashboard mode: %s', ME.message);
-    end
+    payload = struct();
 
-    % Convert selected mode to model mode code.
-    switch mode
-        case "NORMAL"
-            modeCode = 1;
-        case "SAVING"
-            modeCode = 2;
-        case "CARBON"
-            modeCode = 3;
-        case "AUTO"
-            modeCode = 4;
-        otherwise
-            error('Unsupported dashboard mode: %s', mode);
-    end
+    payload.mode = char(mode);
 
-    % Extract the 12 simulated signals.
-    fanOn   = signalData(k, 1);
-    motorOn = signalData(k, 2);
+    payload.fan_on = logical(fanOn);
+    payload.motor_on = logical(motorOn);
 
-    fanV = signalData(k, 3);
-    fanI = signalData(k, 4);
-    fanP = signalData(k, 5);
+    payload.fan_voltage = max(0, fanVoltage(k));
+    payload.fan_current = max(0, fanCurrentA(k) * 1000);
+    payload.fan_power = max(0, fanPower(k));
 
-    motorV = signalData(k, 6);
-    motorI = signalData(k, 7);
-    motorP = signalData(k, 8);
+    payload.motor_voltage = max(0, motorVoltage(k));
+    payload.motor_current = max(0, motorCurrentA(k) * 1000);
+    payload.motor_power = max(0, motorPower(k));
 
-    totalP = signalData(k, 9);
-    energy = signalData(k, 10);
+    payload.energy_kwh = max(0, energyKWh(k));
 
-    % Apply current mode to the reported sample.
-    if modeCode == 4
-        fanOn = 0;
-        motorOn = 0;
-        fanI = 0;
-        fanP = 0;
-        motorI = 0;
-        motorP = 0;
-        totalP = 0;
-    elseif modeCode == 2
-        motorOn = 0;
-        motorI = 0;
-        motorP = 0;
-        totalP = fanP;
-    elseif modeCode == 3 && gridFactor >= carbonThreshold
-        motorOn = 0;
-        motorI = 0;
-        motorP = 0;
-        totalP = fanP;
-    end
+    payload.grid_factor_g_per_kwh = gridFactor;
+    payload.tariff_per_kwh = tariff;
+    payload.carbon_threshold = threshold;
 
-    totalCurrent = (fanI + motorI);
-
-    carbonG = energy * gridFactor;
-    costINR = energy * tariff;
-
-    % Bridge expects snake_case field names.
-    payload = struct( ...
-        'source', 'simulation', ...
-        'simulation', true, ...
-        'mode', char(mode), ...
-        'fan_on', logical(fanOn), ...
-        'motor_on', logical(motorOn), ...
-        'fan_voltage', fanV, ...
-        'fan_current', fanI * 1000, ...
-        'fan_power', fanP, ...
-        'motor_voltage', motorV, ...
-        'motor_current', motorI * 1000, ...
-        'motor_power', motorP, ...
-        'energy_kwh', energy, ...
-        'grid_factor_g_per_kwh', gridFactor, ...
-        'tariff_per_kwh', tariff, ...
-        'temperature_c', 25, ...
-        'humidity_percent', 50);
+    payload.temperature_c = temperature(k);
+    payload.humidity_percent = humidity(k);
 
     try
-        response = webwrite(telemetryUrl, payload, opts);
+        response = webwrite(dataURL, payload, sendOptions);
+
+        if mod(k, 10) == 0 || k == numel(time)
+            fprintf( ...
+                "Sample %d/%d | Mode: %s | Power: %.2f W | Energy: %.8f kWh\n", ...
+                k, numel(time), mode, totalPower(k), energyKWh(k));
+        end
+
     catch ME
-        error('Telemetry failed at sample %d: %s', k, ME.message);
-    end
-
-    fprintf([ ...
-        'Sample %d/%d | Time %.1f s | Mode %s | ' ...
-        'Power %.2f W | Current %.3f A | ' ...
-        'Energy %.6f kWh | Carbon %.3f g\n'], ...
-        k, numel(time), time(k), char(mode), ...
-        totalP, totalCurrent, energy, carbonG);
-
-    if k < numel(time)
-        pause(1);
+        warning("Telemetry sample %d failed: %s", k, ME.message);
     end
 end
 
-%% 10. FINISH
+%% Summary
 
-fprintf('\n============================================\n');
-fprintf('EMS SIMULATION TRANSMISSION COMPLETED\n');
-fprintf('Source: SIMULATION\n');
-fprintf('============================================\n');
+fprintf("\n========== EMS SIMULATION SUMMARY ==========\n");
+fprintf("Operating Mode : %s\n", mode);
+fprintf("Fan            : %s\n", string(fanOn));
+fprintf("Motor          : %s\n", string(motorOn));
+fprintf("Final Power    : %.3f W\n", totalPower(end));
+fprintf("Energy         : %.8f kWh\n", energyKWh(end));
+fprintf("Carbon         : %.6f g CO2\n", carbonG(end));
+fprintf("Estimated Cost : Rs. %.6f\n", costINR(end));
+fprintf("=============================================\n");
