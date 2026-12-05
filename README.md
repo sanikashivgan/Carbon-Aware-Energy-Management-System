@@ -1,168 +1,112 @@
 
 # Model-Based Carbon-Aware Energy Management System
 
-An intelligent energy monitoring and load optimization system using **ESP32, MATLAB/Simulink, and a Web-Based Dashboard** to monitor electricity consumption, estimate energy cost and carbon emissions, and manage electrical loads.
+An IoT-based **Carbon-Aware Energy Management System (EMS)** that monitors energy consumption, manages electrical loads, estimates electricity costs and carbon emissions, and provides a web-based dashboard for system monitoring and control.
 
-## Project Overview
+The project combines **ESP32, Flask, MATLAB/Simulink, and a web dashboard** to demonstrate intelligent energy management.
 
-The Carbon-Aware Energy Management System (EMS) aims to reduce unnecessary electricity consumption and promote energy-efficient operation.
+---
 
-The system combines ESP32-based hardware control, MATLAB/Simulink-based energy modelling, a Flask communication backend, and a web dashboard.
+## 1. Project Overview
 
-It provides four operating modes — NORMAL, SAVING, CARBON, and AUTO — to demonstrate different load management strategies.
+Electricity consumption is increasing, and inefficient operation of electrical loads contributes to unnecessary energy usage and carbon emissions.
 
-## Project Objectives
+This project proposes a model-based energy management system that:
 
-- Monitor electrical parameters of connected loads.
-- Measure voltage, current, and power.
-- Estimate electrical energy consumption.
-- Calculate electricity cost using a configurable tariff.
-- Estimate carbon emissions using a grid emission factor.
-- Implement four energy management modes.
-- Control electrical loads through ESP32 and relay modules.
-- Simulate energy management strategies using MATLAB/Simulink.
-- Display energy and environmental information on a web dashboard.
-- Promote efficient and carbon-aware electricity usage.
+- Monitors electrical load parameters.
+- Controls connected loads through an ESP32.
+- Provides different operating modes for load management.
+- Simulates energy consumption using MATLAB/Simulink.
+- Estimates electricity cost and carbon emissions.
+- Displays system information through a web dashboard.
 
-## Key Features
+---
 
-- ESP32-based load control.
-- Relay-based switching of electrical loads.
-- MATLAB/Simulink energy modelling.
-- Flask-based communication bridge.
-- Web-based monitoring dashboard.
-- Energy consumption and cost estimation.
-- Carbon emission estimation.
-- Four operating modes.
-- Hardware and simulation data-source support.
-- Environmental monitoring interface.
-- Graphical representation of energy and carbon data.
+## 2. Project Objectives
 
-## Four Operating Modes
+1. Develop an intelligent energy management system.
+2. Monitor electrical energy consumption.
+3. Control electrical loads using ESP32.
+4. Implement different energy management modes.
+5. Simulate load behavior using MATLAB/Simulink.
+6. Estimate electricity consumption and cost.
+7. Calculate estimated carbon emissions.
+8. Provide real-time system information through a web dashboard.
+9. Reduce unnecessary electrical energy consumption.
+10. Demonstrate a model-based approach to carbon-aware energy management.
 
-| Mode | Working | Purpose |
+---
+
+## 3. System Architecture
+
+The project consists of four main sections:
+
+### A. Hardware Layer
+- ESP32 microcontroller
+- Relay module
+- Electrical loads (Fan and Motor)
+- Power supply
+
+### B. Backend Layer
+- Python
+- Flask REST API
+- Telemetry processing
+- Load control and data management
+
+### C. Simulation Layer
+- MATLAB
+- Simulink
+- Energy consumption simulation
+- Load behavior analysis
+
+### D. Dashboard Layer
+- HTML
+- CSS
+- JavaScript
+- Chart-based monitoring
+- Operating mode selection
+- Energy, cost, and carbon monitoring
+
+---
+
+## 4. Operating Modes
+
+The system supports four operating modes:
+
+| Mode | Fan | Motor |
 |---|---|---|
-| NORMAL | Both configured loads operate normally. | Standard operation |
-| SAVING | Selected loads are switched OFF to reduce electricity consumption. | Energy saving |
-| CARBON | Load operation is controlled according to the configured grid carbon emission factor and carbon threshold. | Carbon reduction |
-| AUTO | The system automatically applies its predefined load management policy. | Automatic energy management |
+| NORMAL | ON | ON |
+| SAVING | ON | OFF |
+| CARBON | ON | OFF |
+| AUTO | OFF | OFF |
 
-### 1. NORMAL Mode
-Both configured electrical loads operate under normal conditions. This mode provides a baseline for comparing energy consumption.
+**Mode descriptions:**
 
-### 2. SAVING Mode
-The system reduces energy consumption by switching OFF selected loads while maintaining the required load operation.
+- **NORMAL:** Both loads operate under normal conditions.
+- **SAVING:** The fan remains ON while the motor is switched OFF to reduce load consumption.
+- **CARBON:** Uses a predefined load configuration with the fan ON and motor OFF for the carbon-aware operating mode.
+- **AUTO:** Both loads remain OFF under the configured automatic mode.
 
-### 3. CARBON Mode
-The system considers the configured grid emission factor. When the carbon intensity exceeds the selected threshold, the predefined load management policy can reduce or restrict selected loads.
+---
 
-### 4. AUTO Mode
-The system applies its predefined automatic load management strategy using configured operating conditions and control rules. The exact behaviour depends on the implemented control algorithm.
-
-## System Architecture
-
-```text
-       Electrical Loads
-              |
-        Relay Module
-              |
-            ESP32
-              |
-       Wi-Fi Communication
-              |
-        Flask Backend
-              |
-       Web Dashboard
-              |
-     Monitoring and Control
-
-
-       MATLAB / Simulink
-              |
-       Energy Simulation
-              |
-       Telemetry Gateway
-              |
-        Flask Backend
-              |
-       Web Dashboard
-```
-
-## Technologies Used
+## 5. Technologies Used
 
 | Technology | Purpose |
 |---|---|
 | ESP32 | Hardware control and communication |
-| MATLAB | Mathematical modelling |
-| Simulink | Energy management simulation |
-| Python | Backend development |
-| Flask | API and communication bridge |
+| Python | Backend programming |
+| Flask | REST API development |
+| MATLAB | Simulation and analysis |
+| Simulink | Model-based system simulation |
 | HTML | Dashboard structure |
 | CSS | Dashboard styling |
 | JavaScript | Dashboard functionality |
-| Chart.js | Data visualization |
-| Git and GitHub | Version control |
+| Git | Version control |
+| GitHub | Project repository |
 
-## Hardware Components
+---
 
-- ESP32 development board
-- Relay module
-- INA226 / INA219 monitoring modules
-- DHT22 temperature and humidity sensor
-- OLED display
-- 12V DC adapter
-- DC motor / fan loads
-- Buck converter
-- Connecting wires and supporting components
-
-**Note:** Actual sensor and hardware functionality depends on the final integrated hardware configuration.
-
-## Energy and Carbon Calculations
-
-### 1. Electrical Power
-
-\[
-P = V \times I
-\]
-
-### 2. Energy Consumption
-
-\[
-E(kWh) = \frac{P(W)\times t(hours)}{1000}
-\]
-
-### 3. Carbon Emission Estimation
-
-\[
-Carbon(gCO_2) = Energy(kWh)\times GridFactor(gCO_2/kWh)
-\]
-
-### 4. Electricity Cost
-
-\[
-Cost(INR) = Energy(kWh)\times Tariff(INR/kWh)
-\]
-
-The grid emission factor and electricity tariff are configurable parameters.
-
-## Software Architecture
-
-### ESP32 Firmware
-Handles Wi-Fi communication and relay-based load control.
-
-### Flask Backend
-Provides API endpoints for authentication, monitoring, and load control.
-
-### MATLAB/Simulink
-Models electrical loads and calculates energy-related parameters.
-
-### Web Dashboard
-Displays electrical measurements, energy statistics, estimated carbon emissions, electricity cost, and operating mode controls.
-
-### Telemetry Gateway
-Forwards simulation telemetry to the backend when configured.
-
-## Project Folder Structure
+## 6. Project Folder Structure
 
 ```text
 Carbon-Aware-Energy-Management-System/
@@ -171,14 +115,14 @@ Carbon-Aware-Energy-Management-System/
 │   └── CarbonAwareEMS/
 │       └── CarbonAwareEMS.ino
 │
+├── matlab/
+│   ├── build_ems_model.m
+│   └── run_ems_simulation.m
+│
 ├── web/
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-│
-├── matlab/
-│   ├── build_ems_model.m
-│   └── run_ems_simulation.m
 │
 ├── images/
 │   ├── dashboard 1.1.png
@@ -186,117 +130,203 @@ Carbon-Aware-Energy-Management-System/
 │   ├── dashboard 1.3.png
 │   ├── dashboard 1.4.png
 │   ├── prototype 1.1.jpeg
-│   └── prototype 1.2.jpeg
+│   ├── prototype 1.2.jpeg
+│   └── simulink model.jpeg
 │
 ├── bridge.py
 ├── telemetry_gateway.py
 ├── requirements.txt
+├── .env.example
 ├── .gitignore
 └── README.md
 ```
 
-## Dashboard Screenshots
+> The Simulink model file (`.slx`) should also be included in the `matlab/` directory if you want other users to open and run the actual model. The screenshot alone is not the model file.
 
-### Energy Management Dashboard
+---
 
-![Dashboard Overview](images/dashboard%201.1.png)
+## 7. Installation and Setup
 
-### Dashboard Monitoring
+### Requirements
 
-![Dashboard Monitoring](images/dashboard1.2.png)
+- Python 3.10 or later
+- MATLAB and Simulink
+- Arduino IDE
+- ESP32 board package
+- Git
 
-### Energy Analytics
-
-![Energy Analytics ](images/dashboard%201.4.png)
-
-### Energy Control Interface
-
-![Energy  Controls](images/dashboard%201.3.png)
-
-## Hardware Prototype
-
-![Hardware Prototype](images/prototype%201.1.jpeg)
-
-![Hardware Setup](images/prototype%201.2.jpeg)
-
-## Installation and Setup
-
-### 1. Clone the Repository
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/sanikashivgan/Carbon-Aware-Energy-Management-System.git
 ```
 
-### 2. Open Project Directory
-
 ```bash
 cd Carbon-Aware-Energy-Management-System
 ```
 
-### 3. Install Dependencies
+### Step 2: Create a Virtual Environment
+
+```bash
+python -m venv venv
+```
+
+Activate it on Windows:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+### Step 3: Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
+### Step 4: Configure Environment Variables
 
-Configure the following variables:
+Create your local `.env` file using `.env.example` as a reference.
 
-- `EMS_DASHBOARD_USER`
-- `EMS_DASHBOARD_PASSWORD`
-- `EMS_SIM_KEY`
-- `EMS_ESP32_URL`
+```powershell
+Copy-Item .env.example .env
+```
 
-Never commit actual credentials or passwords to GitHub.
+Update the values in `.env` according to your local setup.
 
-### 5. Start Flask Backend
+**Important:** Do not upload your actual `.env` file or real passwords, API keys, or credentials to GitHub.
+
+### Step 5: Start the Flask Backend
 
 ```bash
 python bridge.py
 ```
 
-### 6. Open Web Dashboard
+The backend should be available at:
 
-Open `web/index.html` in a browser and configure the backend connection.
-
-### 7. Run MATLAB/Simulink
-
-Open MATLAB, navigate to the `matlab` directory, and execute:
-
-```matlab
-run_ems_simulation
+```text
+http://127.0.0.1:5000
 ```
 
-Configure the backend URL and simulation key before starting the simulation.
+### Step 6: Open the Dashboard
 
-## Applications
+Open the dashboard using the Flask application URL in your browser.
+
+```text
+http://127.0.0.1:5000
+```
+
+### Step 7: Configure ESP32
+
+1. Open `firmware/CarbonAwareEMS/CarbonAwareEMS.ino` in Arduino IDE.
+2. Select the correct ESP32 board and COM port.
+3. Configure Wi-Fi credentials in the firmware.
+4. Upload the code to the ESP32.
+5. Connect the ESP32 and backend computer to the same local network when hardware communication is required.
+6. Configure the ESP32 address in the backend environment settings.
+
+### Step 8: Run MATLAB/Simulink
+
+1. Open MATLAB.
+2. Navigate to the `matlab/` directory.
+3. Open the Simulink model.
+4. Run the model-building script if required.
+5. Execute the simulation runner to send simulation telemetry to the Flask backend.
+
+---
+
+## 8. Energy and Carbon Calculations
+
+The system estimates energy consumption, electricity cost, and carbon emissions.
+
+### Energy Consumption
+
+```text
+Energy (kWh) = Power (W) × Time (hours) / 1000
+```
+
+### Electricity Cost
+
+```text
+Electricity Cost = Energy (kWh) × Tariff (₹/kWh)
+```
+
+### Carbon Emissions
+
+```text
+Carbon Emissions (gCO₂) =
+Energy (kWh) × Grid Emission Factor (gCO₂/kWh)
+```
+
+The emission factor and electricity tariff are configurable assumptions. The calculated values are estimates, not direct measurements of the electricity grid's real-time carbon intensity.
+
+---
+
+## 9. Project Images
+
+### Web Dashboard
+
+![Dashboard Overview](images/dashboard%201.1.png)
+
+![Dashboard Screenshot 2](images/dashboard1.2.png)
+
+![Dashboard Screenshot 3](images/dashboard%201.3.png)
+
+![Dashboard Screenshot 4](images/dashboard%201.4.png)
+
+### Hardware Prototype
+
+![Hardware Prototype 1](images/prototype%201.1.jpeg)
+
+![Hardware Prototype 2](images/prototype%201.2.jpeg)
+
+### MATLAB/Simulink Model
+
+![MATLAB Simulink Model](images/simulink%20model.jpeg)
+
+---
+
+## 10. Applications
 
 - Smart classrooms
-- Laboratories
-- Offices
-- Small commercial buildings
-- Smart building energy management
-- Energy monitoring and research
+- Educational institutions
+- Smart buildings
+- Energy monitoring systems
+- Load management applications
+- Energy efficiency research
+- Carbon emission awareness
 
-## Future Scope
+---
 
-- Reliable real-time energy sensor integration.
-- Occupancy-based automatic load management.
-- Machine-learning-based energy prediction.
-- Cloud-based monitoring.
-- Multi-room energy management.
-- Advanced carbon-aware optimization algorithms.
-- Long-term energy usage analytics.
+## 11. Future Scope
 
-## Project Status
+- Integration of reliable INA219/INA226 power measurement.
+- Improved real-time sensor monitoring.
+- Integration of weather and occupancy-based automation.
+- Dynamic grid carbon intensity integration.
+- Machine learning-based energy prediction.
+- Cloud-based monitoring and remote access.
+- Advanced load scheduling and optimization.
 
-**Academic Prototype / Development Project**
+---
 
-This repository contains the project source code, ESP32 firmware, MATLAB scripts, backend, web dashboard, and prototype images.
+## 12. Sustainable Development Goals
 
-End-to-end hardware and software integration must be validated on the actual setup before all features can be considered operational.
+This project supports:
 
-## License
+- **SDG 7 – Affordable and Clean Energy:** Promotes efficient energy consumption.
+- **SDG 9 – Industry, Innovation and Infrastructure:** Demonstrates IoT and model-based technological innovation.
+- **SDG 11 – Sustainable Cities and Communities:** Supports intelligent energy management.
+- **SDG 12 – Responsible Consumption and Production:** Encourages responsible electricity usage.
+- **SDG 13 – Climate Action:** Raises awareness of carbon emissions associated with electricity consumption.
 
-This project is intended for academic and educational purposes. Add an appropriate open-source license before permitting reuse or redistribution.
+---
+
+## 13. Contributors
+
+Developed as a Semester 5 academic project.
+
+---
+
+## 14. License
+
+This project is intended for academic and educational purposes.
