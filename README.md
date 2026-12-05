@@ -207,11 +207,11 @@ Carbon-Aware-Energy-Management-System/
 
 ### Energy Analytics
 
-![Energy Analytics](images/dashboard%201.3.png)
+![Energy Analytics ](images/dashboard%201.4.png)
 
 ### Energy Control Interface
 
-![Energy Controls](images/dashboard%201.4.png)
+![Energy  Controls](images/dashboard%201.3.png)
 
 ## Hardware Prototype
 
